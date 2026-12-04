@@ -549,7 +549,7 @@
   function bqtPhanAnh(nd) {
     return goi('bqt.danhSach', { bang: 'PhanAnh' }).then(function (d) {
       var hn = new Date().toISOString().slice(0, 10);
-      var rows = d.rows.map(function (r) { r.quaHan = ['Hoàn thành', 'Không thuộc phạm vi'].indexOf(r.trangThai) < 0 && r.hanXuLy && r.hanXuLy < hn; return r; })
+      var rows = d.rows.map(function (r) { r.quaHan = ['Hoàn thành', 'Không thuộc phạm vi', 'Đã xử lý – chờ xác nhận'].indexOf(r.trangThai) < 0 && r.hanXuLy && r.hanXuLy < hn; return r; })
         .sort(function (a, b) { return String(b.ngayGui).localeCompare(String(a.ngayGui)); });
       nd.innerHTML = '<div class="hang" style="margin-bottom:10px"><select id="locTT" style="width:auto"><option value="mo">Đang mở</option><option value="">Tất cả</option>' + X2.TT_PA.map(function (x) { return '<option>' + esc(x) + '</option>'; }).join('') + '</select>' +
         '<select id="locToa" style="width:auto"><option value="">Mọi tòa</option><option>CT1</option><option>CT2</option><option>CT3</option></select></div><div id="bPA"></div>';
@@ -661,6 +661,14 @@
   /* ================= khoi dong ================= */
   if (DEMO) {
     $('#demoBar').hidden = false;
+    $('#demoMau').onclick = function () {
+      if (!confirm('Xóa dữ liệu chạy thử hiện có và nạp 3 tháng hoạt động giả lập?')) return;
+      var b = this; b.disabled = true; b.textContent = 'Đang nạp…';
+      sanSang.then(function () {
+        demoApi.xoaHet(); localStorage.removeItem(TK.cudan); localStorage.removeItem(TK.bqt);
+        demoApi = X2Demo.moi(); demoApi.napMau(); location.hash = '#/'; location.reload();
+      }).catch(function (e) { b.disabled = false; toast('Lỗi nạp mẫu: ' + e.message); });
+    };
     $('#demoReset').onclick = function () {
       if (!confirm('Xóa toàn bộ dữ liệu chạy thử trên máy này?')) return;
       sanSang.then(function () { demoApi.xoaHet(); localStorage.removeItem(TK.cudan); localStorage.removeItem(TK.bqt); location.reload(); });

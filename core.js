@@ -239,14 +239,14 @@ var X2 = (function () {
       var dong = TT_DONG.indexOf(r.trangThai) >= 0;
       return { id: r.id, ngayGui: r.ngayGui, toa: r.toa, khuVuc: r.khuVuc, loai: r.loai, mucDo: r.mucDo,
         moTa: String(r.moTa || '').slice(0, 300), trangThai: r.trangThai, hanXuLy: r.hanXuLy,
-        quaHan: !dong && r.hanXuLy && r.hanXuLy < hn, ketQua: r.ketQua, ngayHoanThanh: r.ngayHoanThanh,
+        quaHan: !dong && r.trangThai !== 'Đã xử lý – chờ xác nhận' && !!r.hanXuLy && r.hanXuLy < hn, ketQua: r.ketQua, ngayHoanThanh: r.ngayHoanThanh,
         soNgay: dayDiff(r.ngayGui, dong && r.ngayHoanThanh ? r.ngayHoanThanh : hn), anh: r.anh ? 1 : 0 };
     }
     function thongKePA(rows, hn) {
       var mo = 0, quaHan = 0, xong = 0, dungHan = 0, tongNgay = 0;
       rows.forEach(function (r) {
         var dong = TT_DONG.indexOf(r.trangThai) >= 0;
-        if (!dong) { mo++; if (r.hanXuLy && r.hanXuLy < hn) quaHan++; }
+        if (!dong) { mo++; if (r.trangThai !== 'Đã xử lý – chờ xác nhận' && r.hanXuLy && r.hanXuLy < hn) quaHan++; }
         if (r.trangThai === 'Hoàn thành' && r.ngayHoanThanh) {
           xong++; tongNgay += dayDiff(r.ngayGui, r.ngayHoanThanh);
           if (!r.hanXuLy || r.ngayHoanThanh.slice(0, 10) <= r.hanXuLy) dungHan++;
