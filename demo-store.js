@@ -89,6 +89,7 @@ var X2Demo = (function () {
         var ky = x[0];
         gioGia = ky + '-01 08:00';
         g('bqt.lapKyPhi', { ky: ky }, tb);
+        gioGia = [ky + '-28', homNay].sort()[0] + ' 20:00';   // ghi thu vao cuoi ky (khong vuot hom nay)
         store.all('HoaDon').filter(function (h) { return h.ky === ky; }).forEach(function (h) {
           if (rnd() > x[1]) { if (rnd() < 0.3) g('bqt.ghiThu', { ma: h.ma, ky: ky, soTien: Math.round(h.tong / 2 / 1000) * 1000, ngay: [ky + '-' + p2(2 + Math.floor(rnd() * 10)), homNay].sort()[0], hinhThuc: 'Tiền mặt' }, tb); return; }
           var ngay = ky + '-' + p2(2 + Math.floor(rnd() * 13));

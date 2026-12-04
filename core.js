@@ -143,6 +143,53 @@ var X2 = (function () {
     return out;
   }
 
+  /* Kiem tra gia tri truoc khi ghi: lua chon dung danh sach, so khong am, trong gioi han hop ly */
+  var BAT_BUOC = { ThuChi: ['loai', 'quy'], PhanAnh: ['trangThai'], CanHo: ['toa'] };
+  var SO_NGUYEN = { tang: 1, xeMay: 1, oto: 1, xeDap: 1, nam: 1 };
+  var SO_TOI_DA = { dienTich: 10000, xeMay: 20, oto: 10, xeDap: 20, tang: 40, nam: 2100 };
+  function laSo(v) { return typeof v === 'number' ? isFinite(v) : /^\s*-?[\d.,\s]+\s*$/.test(String(v)) && /\d/.test(String(v)); }
+  function kiemTraDong(bang, row, goc) {
+    var sc = SCHEMA[bang], bb = BAT_BUOC[bang] || [];
+    var tuTinh = bang === 'HoaDon' ? ['tong', 'daThu', 'conNo', 'trangThai'] : [];   // truong may tu tinh lai
+    sc.fields.forEach(function (f) {
+      if (f.ro || tuTinh.indexOf(f.k) >= 0) return;
+      var v = row[f.k], g = goc ? goc[f.k] : undefined;
+      if (f.options) {
+        if (v === '' && bb.indexOf(f.k) < 0) return;
+        if (f.options.indexOf(v) < 0) loi(f.label + ': giá trị "' + v + '" không hợp lệ. Chọn một trong: ' + f.options.join(', ') + '.');
+      }
+      if (f.type === 'number' || f.type === 'money') {
+        if (g === '' || g == null) return;
+        if (!laSo(g)) loi(f.label + ': "' + g + '" không phải là số.');
+        if (v < 0 && !(bang === 'HoaDon' && f.k === 'khac')) loi(f.label + ' không được âm.');
+        if (SO_NGUYEN[f.k] && v !== Math.floor(v)) loi(f.label + ' phải là số nguyên.');
+        if (SO_TOI_DA[f.k] && v > SO_TOI_DA[f.k]) loi(f.label + ' quá lớn (tối đa ' + SO_TOI_DA[f.k] + ').');
+        if (Math.abs(v) > 1e12) loi(f.label + ' quá lớn.');
+      }
+      if (f.type === 'date' && v !== '' && !/^\d{4}-\d{2}-\d{2}$/.test(v)) loi(f.label + ' phải có dạng YYYY-MM-DD.');
+    });
+    if (bang === 'CauHinh') {
+      var md = null;
+      CAU_HINH_MAC_DINH.forEach(function (c) { if (c[0] === row.khoa) md = c; });
+      if (md && typeof md[1] === 'number') {
+        if (!laSo(goc.giaTri) || num(goc.giaTri) < 0) loi('Giá trị của ' + row.khoa + ' phải là số không âm.');
+        row.giaTri = num(goc.giaTri);
+      }
+    }
+  }
+  /* Lam sach tham so tu may khach: chi nhan chuoi / so / dung-sai, toi da 2 tang doi tuong */
+  function sachThamSo(o, sau) {
+    var out = {};
+    if (!o || typeof o !== 'object' || Array.isArray(o)) return out;
+    Object.keys(o).forEach(function (k) {
+      if (k in Object.prototype || k === 'prototype') return;   // chan __proto__, toString, valueOf...
+      var v = o[k], t = typeof v;
+      if (v === null || t === 'string' || t === 'number' || t === 'boolean') out[k] = v;
+      else if (t === 'object' && sau < 1 && !Array.isArray(v)) out[k] = sachThamSo(v, sau + 1);
+    });
+    return out;
+  }
+
   /* ---------------- du lieu ban dau ---------------- */
   /* du = { canHo: [[toa, can, tang, truc, loai, dienTich, kpbt, nguon], ...] } */
   function duLieuBanDau(du) {
@@ -217,9 +264,11 @@ var X2 = (function () {
       for (var i = 0; i < rows.length; i++) if (String(rows[i][key]) === String(val)) return rows[i];
       return null;
     }
-    function taoId(tienTo) {
-      var t = env.nowStr().replace(/\D/g, '').slice(2, 12);
-      return tienTo + t + env.taoMa(3);
+    function taoId(tienTo, bang) {       // goi trong khoa ghi; kiem tra khong trung voi ma da co
+      var t = env.nowStr().replace(/\D/g, '').slice(2, 12), daCo = {};
+      store.all(bang).forEach(function (r) { daCo[r.id] = 1; });
+      for (var i = 0; i < 50; i++) { var id = tienTo + t + env.taoMa(4); if (!daCo[id]) return id; }
+      loi('Không tạo được mã mới, thử lại.');
     }
 
     /* ---- token ---- */
@@ -337,10 +386,10 @@ var X2 = (function () {
     H['dangNhap.canHo'] = function (p) {
       var ma = chuanMa(p.ma);
       if (!ma) loi('Mã căn không đúng dạng. Ví dụ: CT2-1806');
-      if (!env.gioiHan('dn:' + ma)) loi('Nhập sai quá nhiều lần. Thử lại sau 15 phút.');
+      if (!env.gioiHan('dn:' + ma, true)) loi('Nhập sai quá nhiều lần. Thử lại sau 15 phút.');
       var m = timDong('MaTraCuu', 'ma', ma);
-      var nhap = String(p.maTraCuu || '').trim().toUpperCase();
-      if (!m || !m.maTraCuu || String(m.maTraCuu).toUpperCase() !== nhap) loi('Mã căn hoặc mã tra cứu không đúng.');
+      var nhap = String(p.maTraCuu == null ? '' : p.maTraCuu).trim().toUpperCase();
+      if (!m || !m.maTraCuu || String(m.maTraCuu).toUpperCase() !== nhap) { env.gioiHan('dn:' + ma); loi('Mã căn hoặc mã tra cứu không đúng.'); }
       var c = timDong('CanHo', 'ma', ma);
       if (!c) loi('Không có căn ' + ma + ' trong sổ căn hộ.');
       return { token: kyToken({ r: 'cudan', m: ma, v: env.hmac(nhap).slice(0, 10), e: hanToken(90) }), ma: ma };
@@ -348,8 +397,8 @@ var X2 = (function () {
     H['dangNhap.bqt'] = function (p) {
       var ten = String(p.ten || '').trim();
       if (!ten) loi('Nhập tên người dùng để ghi nhật ký.');
-      if (!env.gioiHan('dn:bqt')) loi('Nhập sai quá nhiều lần. Thử lại sau 15 phút.');
-      if (!env.matKhauBQT || String(p.matKhau) !== String(env.matKhauBQT)) loi('Mật khẩu không đúng.');
+      if (!env.gioiHan('dn:bqt', true)) loi('Nhập sai quá nhiều lần. Thử lại sau 15 phút.');
+      if (!env.matKhauBQT || String(p.matKhau) !== String(env.matKhauBQT)) { env.gioiHan('dn:bqt'); loi('Mật khẩu không đúng.'); }
       return { token: kyToken({ r: 'bqt', n: ten.slice(0, 40), e: hanToken(7) }), ten: ten };
     };
 
@@ -411,7 +460,11 @@ var X2 = (function () {
         if (r.trangThai !== 'Đã xử lý – chờ xác nhận') loi('Phản ánh chưa ở bước chờ xác nhận.');
         var now = env.nowStr(), y = clone(r), gc = String(p.ghiChu || '').slice(0, 500);
         if (p.haiLong) { y.trangThai = 'Hoàn thành'; y.danhGia = 'Hài lòng' + (gc ? ': ' + gc : ''); y.ngayHoanThanh = now; }
-        else { y.trangThai = 'Mở lại'; y.danhGia = 'Chưa đạt' + (gc ? ': ' + gc : ''); y.soLanMoLai = num(y.soLanMoLai) + 1; y.ngayHoanThanh = ''; }
+        else {
+          var c2 = cfg(), han = num(y.mucDo === 'Khẩn cấp' ? c2.hanKhanCap : y.mucDo === 'Cao' ? c2.hanCao : c2.hanThuong) || 7;
+          y.trangThai = 'Mở lại'; y.danhGia = 'Chưa đạt' + (gc ? ': ' + gc : ''); y.soLanMoLai = num(y.soLanMoLai) + 1; y.ngayHoanThanh = '';
+          y.hanXuLy = addDays(now.slice(0, 10), han);     // han moi tinh tu ngay mo lai; so lan mo lai van duoc dem
+        }
         y.ngayCapNhat = now;
         store.update('PhanAnh', 'id', r.id, chuanDong('PhanAnh', y));
         ghiNhatKy('Cư dân ' + c.ma, 'PhanAnh', r.id, p.haiLong ? 'Xác nhận hoàn thành' : 'Mở lại', gc);
@@ -460,7 +513,8 @@ var X2 = (function () {
       var b = p.bang;
       if (!BANG_SUA[b]) loi('Không được sửa bảng này.');
       return env.lock(function () {
-        var sc = SCHEMA[b], row = chuanDong(b, p.dong || {}), key = sc.key, cu = null;
+        var sc = SCHEMA[b], goc = p.dong || {}, row = chuanDong(b, goc), key = sc.key, cu = null;
+        kiemTraDong(b, row, goc);
         if (row[key]) cu = timDong(b, key, row[key]);
         if (b === 'CanHo') {
           if (!cu) {
@@ -468,10 +522,13 @@ var X2 = (function () {
             if (!ma) loi('Thiếu tòa hoặc số căn.');
             if (timDong('CanHo', 'ma', ma)) loi('Đã có căn ' + ma + '.');
             row.ma = ma;
+            if (!row.loai) row.loai = 'Căn hộ';
+            if (!row.trangThai) row.trangThai = 'Chưa xác định';
+            if (!row.tinhPhi) row.tinhPhi = 'Không';         // can moi chua tinh phi cho den khi BQT xac nhan
           }
         } else if (b === 'CauHinh' || b === 'PhanAnh' || b === 'HoaDon') {
           if (!cu) loi('Không tìm thấy bản ghi.');
-        } else if (!cu) row[key] = taoId(TIEN_TO[b]);
+        } else if (!cu) row[key] = taoId(TIEN_TO[b], b);
         if (cu) {   // giu nguyen cac truong chi doc
           sc.fields.forEach(function (f) { if (f.ro && b !== 'CanHo') row[f.k] = cu[f.k]; });
           if (b === 'CauHinh') row.ghiChu = cu.ghiChu;
@@ -530,12 +587,15 @@ var X2 = (function () {
     H['bqt.ghiThu'] = function (p, tk) {
       var soTien = num(p.soTien);
       if (!(soTien > 0)) loi('Số tiền phải lớn hơn 0.');
+      if (soTien > 1e9) loi('Số tiền quá lớn (trên 1 tỷ đồng một phiếu) — kiểm tra lại số đã nhập.');
+      if (p.ngay && !/^\d{4}-\d{2}-\d{2}$/.test(String(p.ngay))) loi('Ngày thu phải có dạng YYYY-MM-DD.');
+      if (p.ngay && String(p.ngay) > homNay()) loi('Ngày thu không được sau hôm nay.');
       return env.lock(function () {
         var hd = timDong('HoaDon', 'id', p.ky + '|' + chuanMa(p.ma));
         if (!hd) loi('Không có hóa đơn kỳ ' + p.ky + ' của căn ' + p.ma + '.');
         var y = clone(hd); y.daThu = num(y.daThu) + soTien; capNhatNo(y);
         store.update('HoaDon', 'id', hd.id, chuanDong('HoaDon', y));
-        var phieu = { id: taoId('PT'), ngay: p.ngay || homNay(), ma: hd.ma, ky: hd.ky, soTien: soTien,
+        var phieu = { id: taoId('PT', 'ThanhToan'), ngay: p.ngay || homNay(), ma: hd.ma, ky: hd.ky, soTien: soTien,
           hinhThuc: p.hinhThuc || 'Chuyển khoản', nguoiGhi: tk.n, ghiChu: String(p.ghiChu || ''), huy: 'Không' };
         store.insert('ThanhToan', phieu);
         ghiNhatKy(tk.n, 'ThanhToan', phieu.id, 'Ghi thu', hd.ma + ' kỳ ' + hd.ky + ': ' + soTien);
@@ -585,15 +645,16 @@ var X2 = (function () {
     function handle(req) {
       try {
         req = req || {};
-        var a = String(req.action || ''), fn = H[a];
-        if (!fn) loi('Không có chức năng: ' + a);
+        var a = typeof req.action === 'string' ? req.action : '';
+        var fn = Object.prototype.hasOwnProperty.call(H, a) ? H[a] : null;
+        if (!fn) loi('Không có chức năng: ' + a.slice(0, 40));
         var tk = null;
         if (a.indexOf('cudan.') === 0 || a.indexOf('bqt.') === 0) {
           tk = docToken(req.token);
           var vt = a.split('.')[0];
           if (!tk || tk.r !== vt) return { ok: false, error: 'Chưa đăng nhập hoặc phiên đã hết hạn.', dangNhap: vt };
         }
-        return { ok: true, data: fn(req.params || {}, tk) };
+        return { ok: true, data: fn(sachThamSo(req.params, 0), tk) };
       } catch (e) {
         return { ok: false, error: e.nguoiDung ? e.message : ('Lỗi hệ thống: ' + (e && e.message)) };
       }
