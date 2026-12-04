@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chung cư X2 Đại Kim</title>
+<meta name="description" content="Cổng thông tin cư dân Chung cư X2 Đại Kim: thông báo, phí dịch vụ, phản ánh, công khai thu chi và quỹ bảo trì.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#/"><span class="logo">X2</span><span><b id="tenToaNha">Chung cư X2 Đại Kim</b><small>Cổng thông tin cư dân</small></span></a>
+  <nav id="nav">
+    <a href="#/" data-r="">Trang chủ</a>
+    <a href="#/can-ho" data-r="can-ho">Căn hộ của tôi</a>
+    <a href="#/cong-khai" data-r="cong-khai">Công khai</a>
+    <a href="#/tra-cuu" data-r="tra-cuu">Tra cứu phản ánh</a>
+    <a href="#/bqt" data-r="bqt" class="nav-bqt">Ban quản trị</a>
+  </nav>
+</header>
+<div id="demoBar" class="demo-bar" hidden>
+  Bản chạy thử — dữ liệu chỉ lưu trong trình duyệt này. Mã tra cứu mọi căn: <b>000000</b>, mật khẩu BQT: <b>demo</b>.
+  <button type="button" id="demoReset" class="link">Xóa dữ liệu chạy thử</button>
+</div>
+<main id="app"><p class="muted pad">Đang tải…</p></main>
+<footer class="foot">
+  Dữ liệu căn hộ ghi theo mã căn, không công khai thông tin cá nhân chủ hộ.
+</footer>
+<dialog id="dlg"><form method="dialog" id="dlgForm"></form></dialog>
+<div id="toast" class="toast" hidden></div>
+<script src="config.js"></script>
+<script src="core.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
